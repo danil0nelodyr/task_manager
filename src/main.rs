@@ -1,7 +1,41 @@
 use std::fs;
 
-use iced::{Element, Length, Task, Theme, overlay::menu::State, widget::{button, column, container, row, text}};
+use iced::{Element, Length, Task, Theme, widget::{button, container, row, text}};
 use serde::{Deserialize, Serialize};
+
+fn tasks_list(app: &App) -> iced::widget::Column<'_, Message>
+{
+    iced::widget::Column::with_children(
+        app.tasks.iter().enumerate().map(|(i, task)| {
+            container(
+                row![
+                    text(format!("Task {}. {}", i, &task.name))
+                    .size(16)
+                    .width(Length::Fill),
+
+                    button("View")
+                    .on_press(Message::ViewTask(i))
+                    .width(Length::Shrink),
+
+                    button("Edit")
+                    .on_press(Message::EditTask(i))
+                    .width(Length::Shrink),
+
+                    button("Delete")
+                    .on_press(Message::RemoveTask(i))
+                    .width(Length::Shrink)
+                ]
+                .spacing(15)
+                .padding(10)
+            )
+            .style(|_theme: &Theme| container::Style {
+                background: Some(iced::Background::Color(iced::Color::from_rgb(0.1, 0.1, 0.2))),
+                ..container::Style::default()
+            })
+            .into()
+        })
+    )
+}
 
 fn theme(state: &App) -> Theme {
     Theme::TokyoNight
@@ -22,10 +56,10 @@ fn save_json(path: &str, tasks: &[UsersTask]) -> anyhow::Result<()> {
 
 #[derive(Clone, Debug)]
 enum Message {
-    ViewTask,
+    ViewTask(usize),
     AddTask,
-    RemoveTask,
-    EditTask
+    RemoveTask(usize),
+    EditTask(usize)
 }
 
 #[derive(Serialize, Deserialize, Debug)]
@@ -37,21 +71,29 @@ struct UsersTask {
 
 #[derive(Default)]
 struct App {
+    count: usize,
     tasks: Vec<UsersTask>,
 }
 
 impl App {
     fn new() -> Self {
         let tasks = load_json("./users_task.json").unwrap_or_default();
-
+        let count = tasks.len();
         Self {
-            tasks: tasks,
+            count,
+            tasks,
         }
     }
 
     fn update(&mut self, message: Message) -> Task<Message> {
         match message {
-            Message::EditTask => save_json("./users_task.json", &self.tasks).unwrap(),
+            Message::EditTask(_) => save_json("./users_task.json", &self.tasks).unwrap(),
+            Message::AddTask => {
+                self.tasks.push(
+                    UsersTask { id: (self.count + 1), name: String::from("New"), desc: String::new() }
+                );
+            },
+            Message::RemoveTask(i) => {self.tasks.remove(i);},
             _ => {}
         }
 
@@ -59,45 +101,18 @@ impl App {
     }
 
     fn view(&self) -> Element<'_, Message>{
-        let tasks: iced::widget::Column<'_, Message> = iced::widget::Column::with_children(
-            self.tasks.iter().enumerate().map(|(i, task)| {
-                container(
-                    row![
-                        text(format!("Task {}. {}", i, &task.name))
-                        .size(16)
-                        .width(Length::Fill),
-
-                        button("View")
-                        .on_press(Message::ViewTask)
-                        .width(Length::Shrink),
-
-                        button("Edit")
-                        .on_press(Message::EditTask)
-                        .width(Length::Shrink),
-
-                        button("Delete")
-                        .on_press(Message::RemoveTask)
-                        .width(Length::Shrink)
-                    ]
-                    .spacing(15)
-                    .padding(10)
-                )
-                .style(|_theme: &Theme| container::Style {
-                    background: Some(iced::Background::Color(iced::Color::from_rgb(0.1, 0.1, 0.2))),
-                    ..container::Style::default()
-                })
-                .into()
-            })
-        )
+        let tasks: iced::widget::Column<'_, Message> = tasks_list(self)
         .width(Length::Fill)
         .spacing(5);
 
-        column![
+        iced::widget::column![
             container(text("Task Manager").size(32)).style(container::rounded_box),
-            tasks
+            tasks,
+            button("+").on_press(Message::AddTask).width(Length::Shrink)
         ]
         .spacing(10)
         .into()
+        
     }
 }
 
