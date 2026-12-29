@@ -1,3 +1,4 @@
+#![windows_subsystem = "windows"]
 use std::fs;
 
 use iced::{Element, Length, Task, Theme, widget::{button, container, row, text, text_input, text_editor}};
@@ -66,7 +67,7 @@ fn tasks_list(app: &App) -> iced::widget::Column<'_, Message>
 }
 
 fn theme(_state: &App) -> Theme {
-    Theme::Ferra
+    Theme::TokyoNightStorm
 }
 
 fn load_json(path: &str) -> anyhow::Result<Vec<UsersTask>> {
@@ -150,12 +151,8 @@ impl App {
                 if let Some(user_task) = self.tasks.get_mut(id) {
                     user_task.name = name;
                     user_task.desc = desc;
-                } else { println!("Cannot get your task"); }
-                
-                match save_json("./users_task.json", &self.tasks) {
-                    Ok(_) => {},
-                    Err(e) => {println!("Cannot save your task - {}", e)}
                 }
+                save_json("./users_task.json", &self.tasks).unwrap();
             }
         }
 
@@ -177,7 +174,16 @@ impl App {
 }
 
 fn main() -> Result<(), iced::Error> {
+    let icon = iced::window::icon::from_file_data(
+        include_bytes!("../tm.jpg"),
+        Some(image::ImageFormat::Jpeg)
+    ).ok();
+
     iced::application(App::new, App::update, App::view)
     .theme(theme)
+    .window(iced::window::Settings {
+        icon,
+        ..Default::default()
+    })
     .run()
 }
